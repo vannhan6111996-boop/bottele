@@ -1,0 +1,47 @@
+# Production: HTTPS Caddy, không publish 2112/3113 ra internet.
+# docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+
+services:
+  postgres:
+    restart: unless-stopped
+
+  redis:
+    restart: unless-stopped
+
+  api:
+    restart: unless-stopped
+    ports: !reset []
+    volumes:
+      - group_posts_uploads:/app/uploads/group_posts
+      - broadcast_uploads:/app/uploads/broadcasts
+      - /proc:/host/proc:ro
+      - /:/host/root:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  bot:
+    restart: unless-stopped
+
+  admin:
+    restart: unless-stopped
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/www:/srv/www:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      admin:
+        condition: service_started
+
+volumes:
+  caddy_data:
+  caddy_config:
